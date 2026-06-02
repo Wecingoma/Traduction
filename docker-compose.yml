@@ -1,0 +1,72 @@
+services:
+  whisper:
+    build:
+      context: .
+      dockerfile: Dockerfile.whisper
+    container_name: traduction_whisper
+    restart: unless-stopped
+    volumes:
+      - ./uploads:/app/uploads
+    ports:
+      - "8000:8000"
+
+  postgres:
+    image: postgres:15
+    container_name: traduction_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+
+  laravel:
+    build:
+      context: ./backend/laravel-api
+      dockerfile: Dockerfile
+    container_name: traduction_backend
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - whisper
+    environment:
+      APP_ENV: local
+      APP_DEBUG: 'true'
+      APP_KEY: base64:generatedkey
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      SESSION_DRIVER: file
+      WHISPER_API_URL: http://whisper:8000/transcribe
+      SANCTUM_STATEFUL_DOMAINS: localhost:5173
+    volumes:
+      - ./backend/laravel-api:/var/www/html
+      - ./backend/laravel-api/storage:/var/www/html/storage
+    ports:
+      - "9000:9000"
+    command: php artisan serve --host=0.0.0.0 --port=9000
+
+  frontend:
+    build:
+      context: ./frontend/web-app
+      dockerfile: Dockerfile
+    container_name: traduction_frontend
+    restart: unless-stopped
+    depends_on:
+      - laravel
+    environment:
+      VITE_API_BASE_URL: http://localhost:9000/api
+    command: npm run dev -- --host 0.0.0.0 --port 4173
+    ports:
+      - "5173:4173"
+    volumes:
+      - ./frontend/web-app:/app
+
+volumes:
+  db_data:

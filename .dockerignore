@@ -1,0 +1,11 @@
+.git
+.agents
+.codex
+venv
+__pycache__
+uploads
+backend/laravel-api/vendor
+backend/laravel-api/storage/logs
+frontend/web-app/node_modules
+laravel-temp
+*.ogg
